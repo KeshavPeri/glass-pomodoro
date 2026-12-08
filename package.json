@@ -54,12 +54,6 @@
     "dmg": {
       "artifactName": "Glass-Pomodoro-${version}-${arch}.${ext}"
     },
-    "afterPack": "build/adhoc-sign.js",
-    "publish": [
-      {
-        "provider": "github",
-        "releaseType": "release"
-      }
-    ]
+    "afterPack": "build/adhoc-sign.js"
   }
 }

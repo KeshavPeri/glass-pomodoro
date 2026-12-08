@@ -32,9 +32,12 @@ jobs:
       - if: steps.version.outputs.exists == 'false'
         run: npm ci
       - if: steps.version.outputs.exists == 'false'
-        run: npx electron-builder --mac --publish always
+        run: npx electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - if: steps.version.outputs.exists == 'false'
+        run: gh release create "${{ steps.version.outputs.tag }}" dist/*.dmg --title "Glass Pomodoro ${{ steps.version.outputs.tag }}" --generate-notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - if: steps.version.outputs.exists == 'true'
         run: echo "Release ${{ steps.version.outputs.tag }} already exists. Bump the version in package.json to make a new one."
