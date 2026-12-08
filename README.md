@@ -69,11 +69,12 @@ npm start
 - `web/index.html` is the whole app: one HTML file with no framework and no build step. It is also the web version.
 - `electron/` wraps that same page as a Mac app with [Electron](https://www.electronjs.org). `music.js` talks to Apple Music through macOS scripting (`osascript`). `preload.js` is the only bridge between the page and the Mac.
 - `.github/workflows/pages.yml` publishes `web/` to GitHub Pages on every push to `main`.
-- `.github/workflows/release.yml` builds the Mac app and attaches it to a GitHub Release whenever a version tag is pushed:
+- `.github/workflows/release.yml` builds the Mac app and attaches it to a GitHub Release whenever the version in `package.json` changes on `main`. To ship a new version:
 
 ```
-npm version patch
-git push --follow-tags
+npm version patch --no-git-tag-version
+git commit -am "Release"
+git push
 ```
 
 Everything runs on free tiers: GitHub Pages for the website and GitHub Actions for the Mac builds.
