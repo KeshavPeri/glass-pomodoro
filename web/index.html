@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glass Pomodoro</title>
+<meta name="description" content="A calm, glassy Pomodoro timer that sits on top of your music. Free and open source.">
+<meta name="theme-color" content="#140a1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Calm and quiet: the album art, large, over its own slowly drifting colours,
+   with a glass timer capsule resting on top. Colours come from the artwork. */
+@property --c1{syntax:'<color>';inherits:true;initial-value:#f0607e}
+@property --c2{syntax:'<color>';inherits:true;initial-value:#ffb36b}
+@property --c3{syntax:'<color>';inherits:true;initial-value:#5b3a9c}
+@property --c4{syntax:'<color>';inherits:true;initial-value:#8a2f6a}
+@property --base{syntax:'<color>';inherits:true;initial-value:#2a1640}
+:root{color-scheme:dark;--accent:#ff9a7a;--art:min(36vw,56vh)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#140a1c;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+body.idle{cursor:none}
+a{color:inherit;text-decoration:none}
+button,.pill{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;-webkit-app-region:no-drag;app-region:no-drag}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid rgba(255,255,255,.8);outline-offset:3px}
+#bg{position:fixed;inset:0;overflow:hidden;background:var(--base);transition:--c1 1.8s,--c2 1.8s,--c3 1.8s,--c4 1.8s,--base 1.8s}
+.blob{position:absolute;width:85vmax;height:85vmax;border-radius:50%;will-change:transform}
+.b1{left:-25vmax;top:-30vmax;background:radial-gradient(closest-side,var(--c1),transparent);animation:d1 41s ease-in-out infinite alternate}
+.b2{right:-30vmax;top:-35vmax;background:radial-gradient(closest-side,var(--c2),transparent);animation:d2 53s ease-in-out infinite alternate}
+.b3{right:-20vmax;bottom:-40vmax;background:radial-gradient(closest-side,var(--c3),transparent);animation:d3 47s ease-in-out infinite alternate}
+.b4{left:-30vmax;bottom:-35vmax;background:radial-gradient(closest-side,var(--c4),transparent);animation:d4 59s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate(18vmax,14vmax) scale(1.15)}}
+@keyframes d2{to{transform:translate(-16vmax,18vmax) scale(.9)}}
+@keyframes d3{to{transform:translate(-20vmax,-12vmax) scale(1.2)}}
+@keyframes d4{to{transform:translate(22vmax,-16vmax) scale(.95)}}
+.veil{position:absolute;inset:0;background:rgba(10,4,18,.3)}
+@media (prefers-reduced-motion:reduce){.blob{animation:none}}
+.drag{position:fixed;top:0;left:0;right:0;height:40px;-webkit-app-region:drag;app-region:drag;z-index:2}
+.glass{position:relative;background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.06),0 18px 50px rgba(0,0,0,.35);-webkit-app-region:no-drag;app-region:no-drag}
+.glass::before{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%);pointer-events:none}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.12) 35%,rgba(255,255,255,.06) 65%,rgba(255,255,255,.4));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.glass>*{position:relative;z-index:1}
+#top{position:fixed;top:34px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px;z-index:3;pointer-events:none}
+#capsule{display:flex;align-items:center;gap:16px;height:68px;padding:0 12px 0 14px;border-radius:999px;pointer-events:auto}
+#capsule .tl{display:flex;flex-direction:column;gap:1px;cursor:pointer}
+#phase{font-size:11px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)}
+#clock{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;line-height:1;min-width:84px}
+.sep{width:1px;height:32px;background:rgba(255,255,255,.22)}
+#dots{display:flex;gap:6px}
+#dots span{width:8px;height:8px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5)}
+#dots span.done{background:rgba(255,255,255,.9);border-color:transparent}
+#dots span.now{background:var(--accent);border-color:transparent}
+.gbtn{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transition:background .2s,transform .15s}
+.gbtn:hover{background:rgba(255,255,255,.2)}
+.gbtn:active{transform:scale(.94)}
+.gbtn.on{background:rgba(255,255,255,.18)}
+#ringArc{stroke:var(--accent);transition:stroke-dashoffset .4s linear,stroke .6s}
+#caption{font-size:13px;color:rgba(255,255,255,.72)}
+#gear{position:fixed;top:30px;right:28px;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:3;transition:opacity .4s}
+body.idle #gear,body.idle .extras,body.idle #banner{opacity:0}
+#player{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:min(100px,7vw);padding:110px 5vw 40px;z-index:1}
+#artWrap{width:var(--art);height:var(--art);flex:none;border-radius:14px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.45);background:rgba(255,255,255,.08)}
+#art{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .5s}
+#info{width:min(480px,36vw);display:flex;flex-direction:column;gap:28px}
+.meta{display:flex;flex-direction:column;gap:6px}
+#title{margin:0;font-size:clamp(28px,3.1vw,44px);font-weight:700;letter-spacing:-.02em;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#artist{margin:0;font-size:clamp(20px,2vw,28px);font-weight:500;color:rgba(255,255,255,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#album{margin:0;font-size:16px;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;background:transparent;margin:0;cursor:pointer;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,rgba(255,255,255,.92) var(--p),rgba(255,255,255,.22) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;margin-top:-4px;opacity:0;transition:opacity .2s;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+input[type=range]:hover::-webkit-slider-thumb{opacity:1}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:rgba(255,255,255,.22)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:rgba(255,255,255,.92)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#fff}
+.times{display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.65);margin-top:4px}
+.transport{display:flex;align-items:center;justify-content:center;gap:56px}
+.transport button{width:64px;height:64px;display:flex;align-items:center;justify-content:center;border-radius:50%;transition:transform .15s,background .2s}
+.transport button:hover{background:rgba(255,255,255,.08)}
+.transport button:active{transform:scale(.92)}
+.vol{display:flex;align-items:center;gap:12px}
+.extras{display:flex;justify-content:center;gap:28px;transition:opacity .4s}
+.extras button{height:44px;padding:0 14px;border-radius:22px;display:flex;align-items:center;gap:8px;font-size:13px;color:rgba(255,255,255,.75);transition:background .2s,color .2s}
+.extras button:hover{background:rgba(255,255,255,.08)}
+.extras button[aria-pressed=true]{color:#fff;background:rgba(255,255,255,.14)}
+#sheet{position:fixed;top:150px;left:50%;transform:translateX(-50%);width:400px;max-width:calc(100vw - 32px);max-height:calc(100vh - 170px);overflow:auto;border-radius:28px;padding:20px 22px;z-index:4;background:rgba(24,14,34,.42)}
+#sheet h2{margin:0 0 6px;font-size:17px;font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:12px;font-size:14px;color:rgba(255,255,255,.88)}
+.row+.row{border-top:1px solid rgba(255,255,255,.1)}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);font-size:18px;line-height:1}
+.step output{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
+.sw{width:44px;height:26px;flex:none;border-radius:999px;padding:3px;background:rgba(255,255,255,.2);display:flex;transition:background .2s}
+.sw span{width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--accent)}
+.sw[aria-checked=true] span{transform:translateX(18px)}
+.sheet-foot{display:flex;justify-content:space-between;margin-top:12px}
+.pill{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.14);font-size:13px;font-weight:500;white-space:nowrap}
+.pill.solid{background:#fff;color:#1a0f22}
+#gate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:5;background:rgba(8,4,14,.45)}
+#gate .card{width:440px;max-width:calc(100vw - 32px);border-radius:30px;padding:28px;display:flex;flex-direction:column;gap:14px}
+#gate h2{margin:0;font-size:22px;font-weight:600}
+#gate p{margin:0;font-size:15px;color:rgba(255,255,255,.82);line-height:1.5}
+.cta{align-self:flex-start;height:44px;padding:0 22px;border-radius:999px;background:#fff;color:#1a0f22;font-weight:600;font-size:15px}
+#banner{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);border-radius:999px;padding:8px 8px 8px 20px;display:flex;align-items:center;gap:10px;font-size:13px;color:rgba(255,255,255,.85);z-index:4;white-space:nowrap;transition:opacity .4s}
+#bClose{width:36px;height:36px;border-radius:50%;font-size:16px;color:rgba(255,255,255,.7)}
+#bClose:hover{background:rgba(255,255,255,.1)}
+[hidden]{display:none!important}
+@media (max-width:820px){#player{flex-direction:column;gap:28px;padding-top:150px;padding-bottom:110px}:root{--art:min(60vw,30vh)}#info{width:min(480px,88vw);gap:18px}.transport{gap:32px}#gear{top:104px;right:16px}}
+@media (max-width:640px){#banner{white-space:normal;width:calc(100vw - 24px);border-radius:22px;bottom:12px}#bText{flex:1}#capsule{gap:10px}#dots{display:none}.extras{gap:8px}}
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="veil"></div></div>
+<div class="drag" aria-hidden="true"></div>
+
+<header id="top">
+  <div id="capsule" class="glass">
+    <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+      <circle cx="21" cy="21" r="17" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="4"/>
+      <circle id="ringArc" cx="21" cy="21" r="17" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="106.8" transform="rotate(-90 21 21)"/>
+    </svg>
+    <div class="tl" id="clockBox" title="Start or pause"><span id="phase">READY</span><span id="clock" aria-live="off">25:00</span></div>
+    <div class="sep" aria-hidden="true"></div>
+    <div id="dots" role="img" aria-label="Session 1 of 4"></div>
+    <button id="tToggle" class="gbtn on" aria-label="Start timer"></button>
+    <button id="tSkip" class="gbtn" aria-label="Skip to next">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3 L11 9 L3 15 Z" fill="#fff"/><rect x="12.5" y="3" width="2.5" height="12" rx="1" fill="#fff"/></svg>
+    </button>
+  </div>
+  <div id="caption">Press play to start</div>
+</header>
+
+<button id="gear" class="glass" aria-label="Timer settings">
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" stroke="#fff" stroke-width="1.6" fill="none"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" stroke="#fff" stroke-width="1.6" fill="none"/></svg>
+</button>
+
+<main id="player">
+  <div id="artWrap"><img id="art" alt="Album artwork"></div>
+  <section id="info" aria-label="Now playing">
+    <div class="meta">
+      <h1 id="title">Glasshouse</h1>
+      <p id="artist">Marlow Fen</p>
+      <p id="album">Low Tide Hours</p>
+    </div>
+    <div>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Song position">
+      <div class="times"><span id="tNow">0:00</span><span id="tLeft">−0:00</span></div>
+    </div>
+    <div class="transport">
+      <button id="prev" aria-label="Previous"><svg width="40" height="26" viewBox="0 0 40 26" aria-hidden="true"><path d="M19 1 L1 13 L19 25 Z" fill="#fff"/><path d="M39 1 L21 13 L39 25 Z" fill="#fff"/></svg></button>
+      <button id="play" aria-label="Play"></button>
+      <button id="next" aria-label="Next"><svg width="40" height="26" viewBox="0 0 40 26" aria-hidden="true"><path d="M1 1 L19 13 L1 25 Z" fill="#fff"/><path d="M21 1 L39 13 L21 25 Z" fill="#fff"/></svg></button>
+    </div>
+    <div class="vol">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z" fill="rgba(255,255,255,.7)"/></svg>
+      <input type="range" id="vol" min="0" max="100" value="64" aria-label="Volume">
+      <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z" fill="rgba(255,255,255,.7)"/><path d="M12 4.5 Q15 8 12 11.5 M14.5 2 Q19.5 8 14.5 14" stroke="rgba(255,255,255,.7)" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+    </div>
+    <div class="extras">
+      <button id="shuffle" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Shuffle</button>
+      <button id="repeat" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="repeatLabel">Repeat</span></button>
+      <button id="openMusic"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Open Music</button>
+    </div>
+  </section>
+</main>
+
+<div id="sheet" class="glass" hidden role="dialog" aria-label="Timer settings">
+  <h2>Timer</h2>
+  <div class="row"><span>Focus</span><div class="step"><button data-k="focus" data-d="-5" aria-label="Shorter focus">−</button><output id="o-focus"></output><button data-k="focus" data-d="5" aria-label="Longer focus">+</button></div></div>
+  <div class="row"><span>Short break</span><div class="step"><button data-k="short" data-d="-1" aria-label="Shorter break">−</button><output id="o-short"></output><button data-k="short" data-d="1" aria-label="Longer break">+</button></div></div>
+  <div class="row"><span>Long break</span><div class="step"><button data-k="long" data-d="-5" aria-label="Shorter long break">−</button><output id="o-long"></output><button data-k="long" data-d="5" aria-label="Longer long break">+</button></div></div>
+  <div class="row"><span>Long break after</span><div class="step"><button data-k="rounds" data-d="-1" aria-label="Fewer sessions">−</button><output id="o-rounds"></output><button data-k="rounds" data-d="1" aria-label="More sessions">+</button></div></div>
+  <div class="row"><span>Start breaks by themselves</span><button class="sw" role="switch" data-s="autoBreak" aria-label="Start breaks by themselves"><span></span></button></div>
+  <div class="row"><span>Start next focus by itself</span><button class="sw" role="switch" data-s="autoFocus" aria-label="Start next focus by itself"><span></span></button></div>
+  <div class="row"><span>Pause music during breaks</span><button class="sw" role="switch" data-s="pauseMusic" aria-label="Pause music during breaks"><span></span></button></div>
+  <div class="row"><span id="awakeLabel">Keep screen awake during focus</span><button class="sw" role="switch" data-s="keepAwake" aria-label="Keep awake during focus"><span></span></button></div>
+  <div class="row"><span>Chime when a session ends</span><button class="sw" role="switch" data-s="chime" aria-label="Chime when a session ends"><span></span></button></div>
+  <div class="sheet-foot"><button class="pill" id="resetBtn">Reset cycle</button><button class="pill" id="closeSheet">Done</button></div>
+</div>
+
+<div id="gate" hidden>
+  <div class="card glass">
+    <h2 id="gTitle"></h2>
+    <p id="gBody"></p>
+    <button class="cta" id="gBtn"></button>
+  </div>
+</div>
+
+<div id="banner" class="glass" hidden>
+  <span id="bText">Sample music here. Get the free Mac app to control Apple Music.</span>
+  <button class="pill" id="iBtn" hidden>Install</button>
+  <a class="pill solid" id="bBtn" href="https://github.com/KeshavPeri/glass-pomodoro/releases/latest" target="_blank" rel="noopener">Get the Mac app</a>
+  <button id="bClose" aria-label="Hide this message">✕</button>
+</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+/* In the Mac app, electron/preload.js puts a small bridge on window.glass.
+   In a browser it is missing, so the page runs as a timer with sample music. */
+const glass = window.glass || null;
+const live = !!glass;
+
+const DEFAULTS = { focus: 25, short: 5, long: 15, rounds: 4, autoBreak: true, autoFocus: false, pauseMusic: true, keepAwake: true, chime: true };
+const LIMITS = { focus: [5, 120], short: [1, 30], long: [5, 60], rounds: [2, 8] };
+const settings = Object.assign({}, DEFAULTS, store.get('gp.settings', {}));
+const PHASE = { focus: { label: 'FOCUS', accent: '#ff9a7a' }, short: { label: 'BREAK', accent: '#7fe0c8' }, long: { label: 'LONG BREAK', accent: '#b9a6ff' } };
+const durMs = (m) => settings[m] * 60000;
+const SHORTCUT = live ? '⌥⇧P' : 'T';
+
+let T = store.get('gp.timer', null);
+if (!T || !PHASE[T.mode] || !['idle', 'running', 'paused'].includes(T.status)) T = { mode: 'focus', round: 1, status: 'idle', endsAt: 0, remaining: durMs('focus') };
+
+const ICON_PLAY = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5 L13.5 8 L4 13.5 Z" fill="#fff"/></svg>';
+const ICON_PAUSE = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1" fill="#fff"/><rect x="9.5" y="2" width="3.5" height="12" rx="1" fill="#fff"/></svg>';
+const BIG_PLAY = '<svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><path d="M6 3 L37 22 L6 41 Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+const BIG_PAUSE = '<svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><rect x="4" y="2" width="11" height="40" rx="3" fill="#fff"/><rect x="25" y="2" width="11" height="40" rx="3" fill="#fff"/></svg>';
+
+let pausedByUs = false;
+
+/* ---------- timer ---------- */
+const remaining = () => T.status === 'running' ? Math.max(0, T.endsAt - Date.now()) : T.remaining;
+const fmt = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const save = () => store.set('gp.timer', T);
+
+function captionText() {
+  const N = settings.rounds, r = T.round;
+  if (T.mode === 'focus') {
+    if (T.status === 'idle') return (r === 1 && T.remaining === durMs('focus')) ? `Press play or ${SHORTCUT} to start` : `Session ${r} of ${N} ready`;
+    if (T.status === 'paused') return `Paused · session ${r} of ${N}`;
+    return `Session ${r} of ${N} · ${r >= N ? settings.long + ' min long break' : settings.short + ' min break'} next`;
+  }
+  const nextRound = T.mode === 'long' ? 1 : r + 1;
+  if (T.status === 'idle') return 'Break ready · press play';
+  if (T.status === 'paused') return 'Paused · break';
+  return `Break · session ${nextRound} of ${N} next`;
+}
+
+let lastClock = '', lastTray = '';
+function renderTimer() {
+  const rem = remaining(), total = durMs(T.mode);
+  const clock = fmt(rem);
+  if (clock !== lastClock) { $('clock').textContent = clock; lastClock = clock; }
+  const tk = T.status + clock + T.mode + T.round;
+  if (tk !== lastTray) { lastTray = tk; updateTray(); }
+  const fresh = T.mode === 'focus' && T.round === 1 && T.status === 'idle' && T.remaining === total;
+  $('phase').textContent = fresh ? 'READY' : PHASE[T.mode].label;
+  document.documentElement.style.setProperty('--accent', PHASE[T.mode].accent);
+  const done = total ? Math.min(1, 1 - rem / total) : 0;
+  $('ringArc').setAttribute('stroke-dashoffset', (106.8 * (1 - done)).toFixed(1));
+  const running = T.status === 'running';
+  $('tToggle').innerHTML = running ? ICON_PAUSE : ICON_PLAY;
+  $('tToggle').setAttribute('aria-label', running ? 'Pause timer' : 'Start timer');
+  $('caption').textContent = captionText();
+  if (!live) document.title = T.status === 'idle' ? 'Glass Pomodoro' : `${clock} · ${PHASE[T.mode].label[0] + PHASE[T.mode].label.slice(1).toLowerCase()}`;
+  const dots = $('dots');
+  if (dots.children.length !== settings.rounds) dots.innerHTML = '<span></span>'.repeat(settings.rounds);
+  [...dots.children].forEach((d, i) => {
+    const n = i + 1;
+    d.className = (n < T.round || (T.mode !== 'focus' && n === T.round)) ? 'done' : (T.mode === 'focus' && n === T.round ? 'now' : '');
+  });
+  dots.setAttribute('aria-label', `Session ${T.round} of ${settings.rounds}`);
+}
+
+let tickId = 0;
+function ensureTick() {
+  if (T.status === 'running' && !tickId) tickId = setInterval(() => { if (Date.now() >= T.endsAt) complete(true); else renderTimer(); }, 250);
+  if (T.status !== 'running' && tickId) { clearInterval(tickId); tickId = 0; }
+}
+
+function changed() { save(); ensureTick(); renderTimer(); sideEffects(); }
+
+function start() {
+  if (T.status === 'running') return;
+  unlockAudio();
+  askNotifyOnce();
+  if (T.remaining <= 0) T.remaining = durMs(T.mode);
+  T.endsAt = Date.now() + T.remaining; T.status = 'running';
+  if (T.mode === 'focus' && pausedByUs) { pausedByUs = false; musicFadeIn(); }
+  changed();
+}
+function pause() { if (T.status !== 'running') return; T.remaining = Math.max(0, T.endsAt - Date.now()); T.status = 'paused'; changed(); }
+function toggle() { T.status === 'running' ? pause() : start(); }
+function reset() { T = { mode: 'focus', round: 1, status: 'idle', endsAt: 0, remaining: durMs('focus') }; pausedByUs = false; changed(); }
+
+function complete(natural) {
+  const was = T.mode, wasRunning = T.status === 'running';
+  if (was === 'focus') T.mode = T.round >= settings.rounds ? 'long' : 'short';
+  else { T.round = was === 'long' ? 1 : T.round + 1; T.mode = 'focus'; }
+  T.remaining = durMs(T.mode);
+  const auto = T.mode === 'focus' ? settings.autoFocus : settings.autoBreak;
+  const run = natural ? auto : wasRunning;
+  T.status = 'idle';
+  if (natural) {
+    chime();
+    notify(was === 'focus' ? `Focus done. Time for a ${settings[T.mode]} minute break.` : 'Break is over. Time to focus.');
+  }
+  if (was === 'focus' && settings.pauseMusic && M.state === 'playing') { pausedByUs = true; musicFadeOut(); }
+  save();
+  if (run) start(); else changed();
+}
+const skip = () => complete(false);
+
+function sideEffects() { setAwake(settings.keepAwake && T.mode === 'focus' && T.status === 'running'); }
+
+/* chime: browsers only allow sound after a click, so the audio is unlocked on start */
+let ac = null;
+function unlockAudio() { try { ac = ac || new AudioContext(); ac.resume(); } catch (e) {} }
+function chime() {
+  if (!settings.chime) return;
+  try {
+    unlockAudio();
+    const t = ac.currentTime;
+    [[880, 0], [1318.5, 0.14], [1760, 0.28]].forEach(([f, dt]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + dt);
+      g.gain.exponentialRampToValueAtTime(0.16, t + dt + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 1.9);
+      o.connect(g).connect(ac.destination); o.start(t + dt); o.stop(t + dt + 2);
+    });
+  } catch (e) {}
+}
+
+let askedNotify = false;
+function askNotifyOnce() {
+  if (live || askedNotify || !('Notification' in window) || Notification.permission !== 'default') return;
+  askedNotify = true;
+  Notification.requestPermission().catch(() => {});
+}
+function notify(body) {
+  if (live) { glass.notify(body); return; }
+  try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Glass Pomodoro', { body, icon: 'icons/icon-192.png' }); } catch (e) {}
+}
+
+let wakeLock = null, wakeBusy = false;
+async function setAwake(want) {
+  if (live) { glass.setAwake(want); return; }
+  if (!('wakeLock' in navigator) || wakeBusy) return;
+  wakeBusy = true;
+  try {
+    if (want && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch (e) {}
+  wakeBusy = false;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (T.status === 'running' && Date.now() >= T.endsAt) complete(true); else { renderTimer(); sideEffects(); }
+});
+
+/* ---------- settings sheet ---------- */
+$('awakeLabel').textContent = live ? 'Keep Mac awake during focus' : 'Keep screen awake during focus';
+function renderSheet() {
+  for (const k of ['focus', 'short', 'long']) $('o-' + k).textContent = settings[k] + ' min';
+  $('o-rounds').textContent = settings.rounds + ' sessions';
+  document.querySelectorAll('.sw').forEach((b) => b.setAttribute('aria-checked', String(!!settings[b.dataset.s])));
+}
+document.querySelectorAll('.step button').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.k, [lo, hi] = LIMITS[k];
+  const old = settings[k];
+  settings[k] = Math.min(hi, Math.max(lo, old + Number(b.dataset.d)));
+  if (k === T.mode && T.status === 'idle' && T.remaining === old * 60000) T.remaining = durMs(k);
+  if (k === 'rounds' && T.round > settings.rounds) T.round = settings.rounds;
+  store.set('gp.settings', settings); renderSheet(); changed();
+}));
+document.querySelectorAll('.sw').forEach((b) => b.addEventListener('click', () => {
+  settings[b.dataset.s] = !settings[b.dataset.s]; store.set('gp.settings', settings); renderSheet(); sideEffects();
+}));
+const openSheet = () => { renderSheet(); $('sheet').hidden = false; };
+$('gear').onclick = () => { $('sheet').hidden ? openSheet() : ($('sheet').hidden = true); };
+$('closeSheet').onclick = () => { $('sheet').hidden = true; };
+$('resetBtn').onclick = () => { reset(); };
+$('tToggle').onclick = toggle;
+$('clockBox').onclick = toggle;
+$('tSkip').onclick = skip;
+
+/* ---------- now playing ---------- */
+let M = { running: true, state: 'paused', name: 'Glasshouse', artist: 'Marlow Fen', album: 'Low Tide Hours', duration: 252, position: 108, volume: 64, shuffle: false, repeat: 'off', at: Date.now() };
+let trackKey = '';
+let seeking = false;
+
+const mmss = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const posNow = () => Math.min(M.duration || Infinity, (M.position || 0) + (M.state === 'playing' ? (Date.now() - M.at) / 1000 : 0));
+
+function renderMusic() {
+  const off = !M.running, stopped = M.running && M.state === 'stopped';
+  $('title').textContent = off ? 'Apple Music isn’t open' : stopped ? 'Nothing playing' : (M.name || 'Unknown song');
+  $('artist').textContent = off ? 'Press play to open it' : stopped ? 'Press play to start your music' : (M.artist || '');
+  $('album').textContent = off || stopped ? '' : (M.album || '');
+  const playing = M.state === 'playing';
+  $('play').innerHTML = playing ? BIG_PAUSE : BIG_PLAY;
+  $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  $('shuffle').setAttribute('aria-pressed', String(!!M.shuffle));
+  $('repeat').setAttribute('aria-pressed', String(M.repeat && M.repeat !== 'off'));
+  $('repeatLabel').textContent = M.repeat === 'one' ? 'Repeat one' : 'Repeat';
+  if (!seeking) setVolUI(M.volume);
+  renderPos();
+}
+function renderPos() {
+  const d = M.duration || 0, p = posNow();
+  if (!seeking) {
+    const v = d ? Math.round((p / d) * 1000) : 0;
+    $('seek').value = v; $('seek').style.setProperty('--p', v / 10 + '%');
+  }
+  $('tNow').textContent = mmss(p);
+  $('tLeft').textContent = d ? '−' + mmss(d - p) : '';
+}
+function setVolUI(v) { if (v == null) return; $('vol').value = v; $('vol').style.setProperty('--p', v + '%'); }
+setInterval(() => {
+  if (M.state !== 'playing') return;
+  if (!live && M.duration && posNow() >= M.duration) { M.position = 0; M.at = Date.now(); }
+  renderPos();
+}, 500);
+
+/* artwork + ambient colours */
+function drawFallbackArt() {
+  const c = document.createElement('canvas'); c.width = c.height = 600; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 300, 600); g.addColorStop(0, '#ffb36b'); g.addColorStop(.48, '#f0607e'); g.addColorStop(1, '#4a2f86');
+  x.fillStyle = g; x.fillRect(0, 0, 600, 600);
+  x.fillStyle = '#ffe2b8'; x.beginPath(); x.arc(300, 365, 125, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#2c1d5c'; x.fillRect(0, 370, 600, 230);
+  x.fillStyle = 'rgba(255,226,184,.55)'; [[140, 400, 320], [200, 432, 200], [250, 462, 100]].forEach(([a, b, w]) => x.fillRect(a, b, w, 4));
+  return c.toDataURL('image/png');
+}
+const FALLBACK = drawFallbackArt();
+
+function hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2;
+  if (mx !== mn) {
+    const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  }
+  return [h, s, l];
+}
+function palette(img) {
+  const c = document.createElement('canvas'); c.width = c.height = 24;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 24);
+  const d = x.getImageData(0, 0, 24, 24).data;
+  const avg = (ox, oy, w) => { let r = 0, g = 0, b = 0, n = 0; for (let y = oy; y < oy + w; y++) for (let xx = ox; xx < ox + w; xx++) { const i = (y * 24 + xx) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } return [r / n, g / n, b / n]; };
+  const q = [avg(0, 0, 12), avg(12, 0, 12), avg(12, 12, 12), avg(0, 12, 12)];
+  const all = avg(0, 0, 24);
+  const vivid = (c) => { const [h, s, l] = hsl(...c); return `hsl(${h.toFixed(0)} ${Math.min(95, s * 130 + 12).toFixed(0)}% ${Math.min(62, Math.max(34, l * 100)).toFixed(0)}%)`; };
+  const [bh, bs] = hsl(...all);
+  return { c: q.map(vivid), base: `hsl(${bh.toFixed(0)} ${Math.min(60, bs * 100).toFixed(0)}% 13%)` };
+}
+function setArtwork(url) {
+  const img = $('art');
+  const probe = new Image();
+  probe.onload = () => {
+    img.style.opacity = 0;
+    setTimeout(() => { img.src = url; img.style.opacity = 1; }, 250);
+    try {
+      const p = palette(probe), bg = $('bg').style;
+      p.c.forEach((v, i) => bg.setProperty('--c' + (i + 1), v)); bg.setProperty('--base', p.base);
+    } catch (e) {}
+  };
+  probe.onerror = () => { if (url !== FALLBACK) setArtwork(FALLBACK); };
+  probe.src = url;
+}
+
+/* ---------- Apple Music (Mac app only) ---------- */
+const tellMusic = (cmd, arg) => live ? glass.music(cmd, arg).catch(() => {}) : Promise.resolve();
+
+function onMusicState(d) {
+  if (d.error) { if (/-1743|not authori[sz]ed|not allowed/i.test(d.error)) showGate('automation'); return; }
+  if (d.fatal) { showGate('broken', d.fatal); return; }
+  if (gateMode === 'automation' || gateMode === 'broken') hideGate();
+  M = Object.assign({ running: false, state: 'stopped', name: '', artist: '', album: '', duration: 0, position: 0, volume: M.volume, shuffle: false, repeat: 'off' }, d, { at: Date.now() });
+  const key = M.running && M.state !== 'stopped' ? `${M.name}\u0001${M.artist}\u0001${M.album}` : '';
+  if (key !== trackKey) { trackKey = key; key ? loadArtwork() : setArtwork(FALLBACK); }
+  renderMusic();
+}
+
+let artSeq = 0;
+async function loadArtwork() {
+  const my = ++artSeq;
+  const url = await glass.artwork({ name: M.name, artist: M.artist, album: M.album }).catch(() => null);
+  if (my === artSeq) setArtwork(url || FALLBACK);
+}
+
+function musicFadeOut() { if (live) tellMusic('fadeOut'); else { M.position = posNow(); M.state = 'paused'; M.at = Date.now(); renderMusic(); } }
+function musicFadeIn() { if (live) tellMusic('fadeIn'); else { M.state = 'playing'; M.at = Date.now(); renderMusic(); } }
+
+/* controls */
+function playPause() {
+  if (live && !M.running) { tellMusic('open'); return; }
+  if (M.state === 'playing') { M.position = posNow(); M.state = 'paused'; } else M.state = 'playing';
+  M.at = Date.now(); pausedByUs = false; renderMusic();
+  tellMusic('playpause');
+}
+const nextTrack = () => { tellMusic('next'); if (!live) { M.position = 0; M.at = Date.now(); renderPos(); } };
+const prevTrack = () => { tellMusic('prev'); if (!live) { M.position = 0; M.at = Date.now(); renderPos(); } };
+function setVolume(v) { v = Math.max(0, Math.min(100, Math.round(v))); M.volume = v; setVolUI(v); tellMusic('volume', v); }
+$('play').onclick = playPause;
+$('next').onclick = nextTrack;
+$('prev').onclick = prevTrack;
+$('seek').addEventListener('input', () => { seeking = true; const v = Number($('seek').value); $('seek').style.setProperty('--p', v / 10 + '%'); $('tNow').textContent = mmss((v / 1000) * (M.duration || 0)); });
+$('seek').addEventListener('change', () => {
+  const s = (Number($('seek').value) / 1000) * (M.duration || 0);
+  M.position = s; M.at = Date.now(); seeking = false; renderPos();
+  tellMusic('position', s);
+});
+$('vol').addEventListener('input', () => setVolume(Number($('vol').value)));
+$('shuffle').onclick = () => { M.shuffle = !M.shuffle; renderMusic(); tellMusic('shuffle', M.shuffle); };
+$('repeat').onclick = () => { M.repeat = M.repeat === 'off' ? 'all' : M.repeat === 'all' ? 'one' : 'off'; renderMusic(); tellMusic('repeat', M.repeat); };
+$('openMusic').onclick = () => { if (live) tellMusic('open'); else window.open('https://music.apple.com', '_blank', 'noopener'); };
+
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Escape') { $('sheet').hidden = true; return; }
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'BUTTON' || t.tagName === 'A')) return;
+  if (e.code === 'Space') { e.preventDefault(); playPause(); }
+  else if (e.key === 't' || e.key === 'T') toggle();
+  else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : document.documentElement.requestFullscreen().catch(() => {}); }
+});
+
+let idleT = 0;
+const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if ($('sheet').hidden) document.body.classList.add('idle'); }, 3500); };
+document.addEventListener('mousemove', wake); document.addEventListener('keydown', wake); document.addEventListener('touchstart', wake, { passive: true }); wake();
+
+/* ---------- setup messages (Mac app) ---------- */
+let gateMode = null;
+const GATES = {
+  automation: ['Allow access to Music', 'macOS needs your OK before Glass Pomodoro can see and control Apple Music. Open System Settings › Privacy & Security › Automation, find Glass Pomodoro, and turn on Music. The app reconnects by itself.', 'Open System Settings'],
+  broken: ['The Music link stopped', 'The helper that talks to Apple Music could not start. Quit the app and open it again. The timer still works.', 'Close']
+};
+function showGate(mode, extra) {
+  gateMode = mode; const [t, b, btn] = GATES[mode];
+  $('gTitle').textContent = t; $('gBody').textContent = extra ? `${b} (${extra})` : b; $('gBtn').textContent = btn; $('gate').hidden = false;
+}
+function hideGate() { gateMode = null; $('gate').hidden = true; }
+$('gBtn').onclick = () => { if (gateMode === 'automation') glass.openAutomationSettings(); else hideGate(); };
+
+/* ---------- menu bar (Mac app) ---------- */
+function updateTray() {
+  if (!live) return;
+  const label = PHASE[T.mode].label;
+  glass.setTray({
+    title: T.status === 'idle' ? '' : (T.status === 'paused' ? 'Paused ' : '') + fmt(remaining()),
+    tooltip: captionText(),
+    header: `${label[0] + label.slice(1).toLowerCase()} · session ${T.round} of ${settings.rounds}`,
+    running: T.status === 'running'
+  });
+}
+
+/* ---------- boot ---------- */
+setArtwork(FALLBACK);
+if (live) { M = { running: false, state: 'stopped', volume: 50, at: Date.now() }; trackKey = 'none'; }
+renderMusic();
+renderTimer();
+ensureTick();
+if (T.status === 'running' && Date.now() >= T.endsAt) complete(true);
+
+if (live) {
+  const actions = {
+    toggle, skip, reset, settings: openSheet, playpause: playPause, next: nextTrack, prev: prevTrack,
+    volUp: () => setVolume((M.volume || 0) + 10), volDown: () => setVolume((M.volume || 0) - 10)
+  };
+  glass.onAction((a) => actions[a]?.());
+  glass.onMusic(onMusicState);
+  glass.ready();
+  updateTray();
+} else {
+  if (!store.get('gp.bannerHidden', false)) $('banner').hidden = false;
+  $('bClose').onclick = () => { $('banner').hidden = true; store.set('gp.bannerHidden', true); };
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('iBtn').hidden = false; });
+  $('iBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('iBtn').hidden = true; };
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

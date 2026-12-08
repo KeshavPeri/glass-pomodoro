@@ -1,0 +1,65 @@
+{
+  "name": "glass-pomodoro",
+  "productName": "Glass Pomodoro",
+  "version": "1.0.0",
+  "description": "A calm, glassy Pomodoro timer that sits on top of Apple Music.",
+  "main": "electron/main.js",
+  "author": "Keshav Peri",
+  "license": "MIT",
+  "homepage": "https://keshavperi.github.io/glass-pomodoro/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/KeshavPeri/glass-pomodoro.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "web": "npx --yes serve web",
+    "dist": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.keshavperi.glasspomodoro",
+    "productName": "Glass Pomodoro",
+    "copyright": "MIT License",
+    "files": [
+      "electron/**",
+      "web/**",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": null,
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Glass Pomodoro shows what is playing in Apple Music and pauses it during your breaks."
+      }
+    },
+    "dmg": {
+      "artifactName": "Glass-Pomodoro-${version}-${arch}.${ext}"
+    },
+    "afterPack": "build/adhoc-sign.js",
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
